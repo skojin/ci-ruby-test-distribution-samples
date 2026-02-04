@@ -1,0 +1,33 @@
+name: RSpec Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        split_total: [3]
+        split_index: [0, 1, 2]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      - name: Get specs for this split
+        id: specs
+        run: |
+          SPECS=$(bin/slice_specs ${{ matrix.split_index }} ${{ matrix.split_total }})
+          echo "files=$SPECS" >> $GITHUB_OUTPUT
+
+      - name: Run RSpec
+        run: |
+          bundle exec rspec ${{ steps.specs.outputs.files }}

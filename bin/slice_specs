@@ -1,0 +1,37 @@
+#!/usr/bin/env ruby
+
+require 'find'
+
+# Arguments
+index = ARGV[0].to_i
+concurrency = ARGV[1].to_i
+
+# Find all spec files and their sizes
+spec_files = []
+Find.find('spec') do |path|
+  if path =~ /_spec\.rb$/
+    size = File.size(path)
+    spec_files << { file: path, size: size }
+  end
+end
+
+# Sort files by size
+spec_files.sort_by! { |file| -file[:size] }
+
+# Initialize arrays to hold the slices
+slices = Array.new(concurrency) { [] }
+
+# Distribute files into slices
+spec_files.each do |file|
+  min_slice = slices.min_by { |slice| slice.sum { |f| f[:size] } }
+  min_slice << file
+end
+
+# Output the selected files for the given index
+selected_files = slices[index].map { |file| file[:file] }
+
+# Display the selected files to stderr, to make it visible in UI
+$stderr.puts selected_files.join(' ')
+
+# Output the selected files
+puts selected_files.join(' ')
