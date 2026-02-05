@@ -10,8 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        split_total: [3]
-        split_index: [0, 1, 2]
+        slice_total: [3]
+        slice_index: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@v4
@@ -19,15 +19,11 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: "3.4"
           bundler-cache: true
 
-      - name: Get specs for this split
-        id: specs
-        run: |
-          SPECS=$(bin/slice_specs ${{ matrix.split_index }} ${{ matrix.split_total }})
-          echo "files=$SPECS" >> $GITHUB_OUTPUT
-
       - name: Run RSpec
-        run: |
-          bundle exec rspec ${{ steps.specs.outputs.files }}
+        run: bin/sliced-rspec.rb ${{ matrix.slice_index }} ${{ matrix.slice_total }}
+        env:
+          TEST_DISTRIBUTOR_URL: ${{ vars.TEST_DISTRIBUTOR_URL }}
+          CI_RUN_ID: ${{ github.run_id }}

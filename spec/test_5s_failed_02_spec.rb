@@ -2,9 +2,9 @@
 
 require "spec_helper"
 
-RSpec.describe "Test 5s #9" do
+RSpec.describe "Test 5s failed #2" do
   it "takes 5 seconds" do
     sleep 5
-    expect(true).to be true
+    expect(false).to be true
   end
 end
