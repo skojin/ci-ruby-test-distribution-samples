@@ -6,7 +6,11 @@ on:
 
 jobs:
   test:
+    name: RSpec
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # job URL lookup
     strategy:
       fail-fast: false
       matrix:
@@ -22,8 +26,18 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
 
+      # Numeric job ID for the CI job link in the slice UI.
+      # Job display name has matrix values in declaration order: "RSpec (total, index)".
+      - name: Get job URL
+        run: |
+          job_id=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" | ruby -rjson -e 'puts JSON.parse(STDIN.read)["jobs"].find { |j| j["name"] == ARGV[0] }&.dig("id")' "RSpec (${{ matrix.slice_total }}, ${{ matrix.slice_index }})")
+          echo "CI_RUNNER_URL=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${job_id}" >> $GITHUB_ENV
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Run RSpec
         run: bin/sliced-rspec.rb ${{ matrix.slice_index }} ${{ matrix.slice_total }}
         env:
           TEST_DISTRIBUTOR_URL: ${{ vars.TEST_DISTRIBUTOR_URL }}
+          TEST_DISTRIBUTOR_TOKEN: ${{ secrets.TEST_DISTRIBUTOR_TOKEN }}
           CI_RUN_ID: ${{ github.run_id }}

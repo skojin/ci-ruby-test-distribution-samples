@@ -1,19 +1,17 @@
 # RSpec: standalone script
 
-RSpec client for [Test Distributor](https://github.com/skojin/test-distributor), an open-source, self-hosted alternative to Knapsack Pro.
+RSpec client for [Test Distributor](https://github.com/skojin/test-distributor), an open-source, self-hosted alternative to [Knapsack](https://github.com/knapsackpro/knapsack).
 
 One file, no gem: [`bin/sliced-rspec.rb`](bin/sliced-rspec.rb). Copy it into your project.
 
-Other examples: see the [`master`](https://github.com/skojin/ci-ruby-test-distribution-sample) branch.
+Other examples: see the [`master`](https://github.com/skojin/ci-ruby-test-distribution-samples) branch.
 
 ## How it works
 
 `bin/sliced-rspec.rb` has two roles:
 
 1. **CLI** (run directly): collects `spec/**/*_spec.rb`, sends the list to `POST /api/slice` (gzip-compressed), prints the assigned files and `exec`s `bundle exec rspec` with them.
-2. **RSpec formatter** (`TestDistributorFormatter`, loaded into that rspec process via `--require`): measures wall-clock time per top-level example group (so `before(:all)` / `let_it_be` setup is counted) and reports timings and failed files to `POST /api/timings` when the run ends.
-
-Failures inside `shared_examples` are reported against the including `*_spec.rb`, not the shared file.
+2. **RSpec formatter** (`TestDistributorFormatter`, loaded into that rspec process via `--require`): measures wall-clock time per top-level example group (so `before(:all)` / `let_it_be` setup is counted) and reports timings and failed files to `POST /api/timings` when the run ends. Failed files let the server detect flaky tests when the CI job is re-run.
 
 ## Usage
 
@@ -54,48 +52,10 @@ Timings reported: 18 files 2m13s
 `CI_RUN_ID` on GitHub Actions:
 
 - `${{ github.run_id }}`: stable across re-runs, so a re-run gets the same files (and enables flaky detection).
-- `${{ github.run_id }}-${{ github.run_attempt }}`: fresh distribution on every re-run.
 
 ## GitHub Actions
 
-```yaml
-jobs:
-  test:
-    name: RSpec
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read          # for the job URL lookup
-    strategy:
-      fail-fast: false
-      matrix:
-        ci_node_total: [3]
-        ci_node_index: [1, 2, 3]
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-
-      # Optional: numeric job ID for the CI job link in the slice UI
-      - name: Get job URL
-        run: |
-          job_id=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" | ruby -rjson -e 'puts JSON.parse(STDIN.read)["jobs"].find { |j| j["name"] == ARGV[0] }&.dig("id")' "RSpec (${{ matrix.ci_node_total }}, ${{ matrix.ci_node_index }})")
-          echo "CI_RUNNER_URL=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${job_id}" >> $GITHUB_ENV
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Run RSpec
-        run: bin/sliced-rspec.rb ${{ matrix.ci_node_index }} ${{ matrix.ci_node_total }}
-        env:
-          TEST_DISTRIBUTOR_URL: ${{ secrets.TEST_DISTRIBUTOR_URL }}
-          TEST_DISTRIBUTOR_TOKEN: ${{ secrets.TEST_DISTRIBUTOR_TOKEN }}
-          CI_RUN_ID: ${{ github.run_id }}
-```
-
-The job display name contains matrix values in declaration order: with `ci_node_total` declared first it is `RSpec (3, 1)`.
+See [`.github/workflows/rspec.yml`](.github/workflows/rspec.yml): matrix of 3 slices, plus a step that resolves `CI_RUNNER_URL` (link to the CI job in the slice UI) via the GitHub API.
 
 ## Demo suite
 
