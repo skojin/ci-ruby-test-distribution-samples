@@ -19,6 +19,8 @@ Each branch is a self-contained example: client scripts, CI workflow and a demo 
 3. Run only those files.
 4. `POST /api/timings` with per-file durations (and failed files, for flaky detection).
 
+Send request bodies gzip-compressed (`Content-Encoding: gzip`). File lists compress well (e.g. 34 KB of JSON → ~2 KB), so the request fits in the first TCP window: on GitHub-hosted runners this cut `/api/slice` from 120–170 ms to 3–22 ms.
+
 See the [server README](https://github.com/skojin/test-distributor#api) for the API.
 
 ## RSpec quick start
